@@ -1,0 +1,89 @@
+# M6b: continue the step-40 adapter on edge-only alerts (forked via --resume.dir, see modal_train.py).
+# 75% edge-alert tasks (new skill: explore the graph with get_metrics) + 25% easy replay (guard
+# against forgetting). Eval adds misleading logs + edge alerts, a combination never trained on.
+
+max_steps = 55                 # absolute step: fork starts at 40, so this is ~15 more steps
+seq_len = 8192
+
+[ckpt]
+interval = 5
+
+[model]
+name = "Qwen/Qwen3-4B-Instruct-2507"
+
+[trainer.model.ac]
+
+[trainer.model.lora]           # must match the forked adapter
+rank = 32
+alpha = 64
+
+[trainer.optim]
+lr = 1e-5
+
+[orchestrator]
+batch_size = 128
+
+[orchestrator.train]
+group_size = 8
+
+[orchestrator.train.sampling]
+max_completion_tokens = 768
+
+[[orchestrator.train.source]]
+name = "oncall-edge"
+ratio = 3
+env.taskset.id = "oncall_env"
+env.taskset.seed_offset = 0
+env.taskset.num_tasks = 2000
+env.taskset.n_services = 8
+env.taskset.n_noise = 6
+env.taskset.extra_edge_p = 0.5
+env.taskset.alert_scope = "edge"
+env.agent.harness.id = "null"
+env.agent.runtime.type = "subprocess"
+env.agent.max_turns = 25
+
+[[orchestrator.train.source]]
+name = "oncall-easy-replay"
+ratio = 1
+env.taskset.id = "oncall_env"
+env.taskset.seed_offset = 500000     # fresh easy seeds, not the ones step 1-40 trained on
+env.taskset.n_noise = 0       # pinned: reported results used the old default
+env.taskset.num_tasks = 2000
+env.agent.harness.id = "null"
+env.agent.runtime.type = "subprocess"
+env.agent.max_turns = 25
+
+[orchestrator.eval]
+interval = 5
+
+[[orchestrator.eval.source]]
+name = "heldout-easy"
+group_size = 4
+env.taskset.id = "oncall_env"
+env.taskset.seed_offset = 1000000
+env.taskset.n_noise = 0       # pinned: reported results used the old default
+env.taskset.num_tasks = 30
+env.agent.harness.id = "null"
+env.agent.runtime.type = "subprocess"
+env.agent.max_turns = 25
+
+[[orchestrator.eval.source]]
+name = "heldout-misleading-edge"
+group_size = 4
+env.taskset.id = "oncall_env"
+env.taskset.seed_offset = 1000000
+env.taskset.num_tasks = 30
+env.taskset.n_services = 8
+env.taskset.n_noise = 6
+env.taskset.extra_edge_p = 0.5
+env.taskset.log_noise = 4
+env.taskset.p_victim_timeout = 0.5
+env.taskset.alert_scope = "edge"
+env.agent.harness.id = "null"
+env.agent.runtime.type = "subprocess"
+env.agent.max_turns = 25
+
+[inference.vllm]
+tool_call_parser = "hermes"
+max_model_len = 8192

@@ -1,0 +1,417 @@
+{
+ "run1_steps": [
+  {
+   "step": 1,
+   "reward": 0.2656,
+   "turns": 7.9,
+   "trunc": 0.0
+  },
+  {
+   "step": 2,
+   "reward": 0.3828,
+   "turns": 7.8,
+   "trunc": 0.0
+  },
+  {
+   "step": 3,
+   "reward": 0.3438,
+   "turns": 8.2,
+   "trunc": 0.0
+  },
+  {
+   "step": 4,
+   "reward": 0.4844,
+   "turns": 7.8,
+   "trunc": 0.0
+  },
+  {
+   "step": 5,
+   "reward": 0.4766,
+   "turns": 8.0,
+   "trunc": 0.0
+  },
+  {
+   "step": 6,
+   "reward": 0.3125,
+   "turns": 8.5,
+   "trunc": 0.0
+  },
+  {
+   "step": 7,
+   "reward": 0.4922,
+   "turns": 8.6,
+   "trunc": 0.0
+  },
+  {
+   "step": 8,
+   "reward": 0.6172,
+   "turns": 8.3,
+   "trunc": 0.0
+  },
+  {
+   "step": 9,
+   "reward": 0.6641,
+   "turns": 7.9,
+   "trunc": 0.0
+  },
+  {
+   "step": 10,
+   "reward": 0.7266,
+   "turns": 8.6,
+   "trunc": 0.0
+  },
+  {
+   "step": 11,
+   "reward": 0.6719,
+   "turns": 8.2,
+   "trunc": 0.0
+  },
+  {
+   "step": 12,
+   "reward": 0.7422,
+   "turns": 9.0,
+   "trunc": 0.0
+  },
+  {
+   "step": 13,
+   "reward": 0.8047,
+   "turns": 8.3,
+   "trunc": 0.0
+  },
+  {
+   "step": 14,
+   "reward": 0.8203,
+   "turns": 8.3,
+   "trunc": 0.0
+  },
+  {
+   "step": 15,
+   "reward": 0.7656,
+   "turns": 9.1,
+   "trunc": 0.0
+  },
+  {
+   "step": 16,
+   "reward": 0.7969,
+   "turns": 9.0,
+   "trunc": 0.0
+  },
+  {
+   "step": 17,
+   "reward": 0.8359,
+   "turns": 8.4,
+   "trunc": 0.0
+  },
+  {
+   "step": 18,
+   "reward": 0.7578,
+   "turns": 8.7,
+   "trunc": 0.0
+  },
+  {
+   "step": 19,
+   "reward": 0.8117,
+   "turns": 8.7,
+   "trunc": 0.0
+  },
+  {
+   "step": 20,
+   "reward": 0.7812,
+   "turns": 9.3,
+   "trunc": 0.0
+  },
+  {
+   "step": 21,
+   "reward": 0.8359,
+   "turns": 8.7,
+   "trunc": 0.0
+  },
+  {
+   "step": 22,
+   "reward": 0.8125,
+   "turns": 8.8,
+   "trunc": 0.0
+  },
+  {
+   "step": 23,
+   "reward": 0.8359,
+   "turns": 8.5,
+   "trunc": 0.8
+  },
+  {
+   "step": 24,
+   "reward": 0.8578,
+   "turns": 9.1,
+   "trunc": 0.0
+  },
+  {
+   "step": 25,
+   "reward": 0.8281,
+   "turns": 8.8,
+   "trunc": 0.0
+  },
+  {
+   "step": 26,
+   "reward": 0.843,
+   "turns": 8.8,
+   "trunc": 1.6
+  },
+  {
+   "step": 27,
+   "reward": 0.8438,
+   "turns": 7.8,
+   "trunc": 0.0
+  },
+  {
+   "step": 28,
+   "reward": 0.8352,
+   "turns": 9.5,
+   "trunc": 0.0
+  },
+  {
+   "step": 29,
+   "reward": 0.8438,
+   "turns": 9.3,
+   "trunc": 0.8
+  },
+  {
+   "step": 30,
+   "reward": 0.8672,
+   "turns": 9.0,
+   "trunc": 0.0
+  },
+  {
+   "step": 31,
+   "reward": 0.8352,
+   "turns": 9.1,
+   "trunc": 0.8
+  },
+  {
+   "step": 32,
+   "reward": 0.8281,
+   "turns": 9.1,
+   "trunc": 0.0
+  },
+  {
+   "step": 33,
+   "reward": 0.8742,
+   "turns": 9.6,
+   "trunc": 0.8
+  },
+  {
+   "step": 34,
+   "reward": 0.8281,
+   "turns": 9.4,
+   "trunc": 0.0
+  },
+  {
+   "step": 35,
+   "reward": 0.8438,
+   "turns": 9.0,
+   "trunc": 0.8
+  },
+  {
+   "step": 36,
+   "reward": 0.8352,
+   "turns": 9.5,
+   "trunc": 0.8
+  },
+  {
+   "step": 37,
+   "reward": 0.85,
+   "turns": 10.1,
+   "trunc": 1.6
+  },
+  {
+   "step": 38,
+   "reward": 0.8742,
+   "turns": 8.6,
+   "trunc": 0.8
+  },
+  {
+   "step": 39,
+   "reward": 0.8359,
+   "turns": 8.4,
+   "trunc": 0.8
+  },
+  {
+   "step": 40,
+   "reward": 0.8633,
+   "turns": 10.1,
+   "trunc": 2.3
+  }
+ ],
+ "run1_evals": [
+  {
+   "source": "oncall-heldout",
+   "policy": 0,
+   "reward": 0.2167,
+   "turns": 7.8,
+   "trunc": 0.0
+  },
+  {
+   "source": "oncall-heldout",
+   "policy": 10,
+   "reward": 0.7917,
+   "turns": 8.3,
+   "trunc": 0.8
+  },
+  {
+   "source": "oncall-heldout",
+   "policy": 20,
+   "reward": 0.9083,
+   "turns": 8.2,
+   "trunc": 0.8
+  },
+  {
+   "source": "oncall-heldout",
+   "policy": 30,
+   "reward": 0.9417,
+   "turns": 9.1,
+   "trunc": 0.0
+  },
+  {
+   "source": "oncall-heldout",
+   "policy": 40,
+   "reward": 0.9917,
+   "turns": 9.2,
+   "trunc": 0.0
+  }
+ ],
+ "run2_steps": [
+  {
+   "step": 41,
+   "reward": 0.693,
+   "turns": 13.4,
+   "trunc": 3.1
+  },
+  {
+   "step": 42,
+   "reward": 0.6523,
+   "turns": 12.0,
+   "trunc": 4.7
+  },
+  {
+   "step": 43,
+   "reward": 0.6875,
+   "turns": 12.7,
+   "trunc": 3.1
+  },
+  {
+   "step": 44,
+   "reward": 0.725,
+   "turns": 13.5,
+   "trunc": 4.7
+  },
+  {
+   "step": 45,
+   "reward": 0.6156,
+   "turns": 14.8,
+   "trunc": 6.2
+  },
+  {
+   "step": 46,
+   "reward": 0.6242,
+   "turns": 14.3,
+   "trunc": 7.0
+  },
+  {
+   "step": 47,
+   "reward": 0.6648,
+   "turns": 15.1,
+   "trunc": 11.7
+  },
+  {
+   "step": 48,
+   "reward": 0.8516,
+   "turns": 14.8,
+   "trunc": 5.5
+  },
+  {
+   "step": 49,
+   "reward": 0.7266,
+   "turns": 15.9,
+   "trunc": 14.8
+  },
+  {
+   "step": 50,
+   "reward": 0.6906,
+   "turns": 17.9,
+   "trunc": 18.8
+  },
+  {
+   "step": 51,
+   "reward": 0.7789,
+   "turns": 16.4,
+   "trunc": 12.5
+  },
+  {
+   "step": 52,
+   "reward": 0.768,
+   "turns": 15.7,
+   "trunc": 14.8
+  },
+  {
+   "step": 53,
+   "reward": 0.8234,
+   "turns": 16.4,
+   "trunc": 11.7
+  },
+  {
+   "step": 54,
+   "reward": 0.8438,
+   "turns": 16.8,
+   "trunc": 13.3
+  },
+  {
+   "step": 55,
+   "reward": 0.8445,
+   "turns": 17.0,
+   "trunc": 8.6
+  }
+ ],
+ "run2_evals": [
+  {
+   "source": "heldout-easy",
+   "policy": 45,
+   "reward": 0.99,
+   "turns": 9.9,
+   "trunc": 0.0
+  },
+  {
+   "source": "heldout-misleading-edge",
+   "policy": 45,
+   "reward": 0.6342,
+   "turns": 14.6,
+   "trunc": 4.2
+  },
+  {
+   "source": "heldout-easy",
+   "policy": 50,
+   "reward": 0.9908,
+   "turns": 10.7,
+   "trunc": 0.0
+  },
+  {
+   "source": "heldout-misleading-edge",
+   "policy": 50,
+   "reward": 0.645,
+   "turns": 15.1,
+   "trunc": 7.5
+  },
+  {
+   "source": "heldout-easy",
+   "policy": 55,
+   "reward": 0.9917,
+   "turns": 11.4,
+   "trunc": 1.7
+  },
+  {
+   "source": "heldout-misleading-edge",
+   "policy": 55,
+   "reward": 0.6892,
+   "turns": 15.5,
+   "trunc": 8.3
+  }
+ ]
+}

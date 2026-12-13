@@ -1,0 +1,30 @@
+[project]
+name = "oncall-env"
+version = "0.1.1"
+description = "On-Call: a verifiable multi-turn incident-response RL environment (simulated microservices, state-based grader) for verifiers v1"
+readme = "README.md"
+authors = [
+    { name = "kartikgoyal137", email = "kartikcodes137@gmail.com" }
+]
+requires-python = ">=3.12"
+license = "Apache-2.0"
+keywords = ["reinforcement-learning", "environment", "agents", "tool-use", "verifiers", "sre", "incident-response"]
+dependencies = [
+    "verifiers>=0.5.1",
+]
+
+[build-system]
+requires = ["uv_build>=0.10.9,<0.11.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.uv.build-backend]
+module-name = ["oncall", "oncall_env"]
+
+[tool.pytest.ini_options]
+markers = ["real: starts real service processes (slow); run with `pytest -m real`"]
+addopts = "-m 'not real'"

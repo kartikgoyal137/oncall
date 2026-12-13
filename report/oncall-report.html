@@ -1,0 +1,912 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>On-Call RL Environment</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap">
+<style>
+/* Layout: a single reading column (technical report) with wide figures; pager-style status chips as the subject detail. */
+:root {
+  --bg: #f7f8f9;
+  --surface: #ffffff;
+  --ink: #15191e;
+  --ink-2: #4a525c;
+  --ink-3: #737c87;
+  --rule: #dde1e6;
+  --accent: #b5470f;          /* pager amber-rust: used for headings marks and links */
+  --code-bg: #eef1f4;
+  --good: #1a7f37; --good-bg: #e3f3e7;
+  --bad: #b42318;  --bad-bg: #fbe7e5;
+  --warn: #8a5a00; --warn-bg: #fdf1d8;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a;   /* validated categorical slots 1-3 */
+  --grid: #e7eaee;
+  --f-display: "IBM Plex Sans Condensed", "Arial Narrow", system-ui, sans-serif;
+  --f-body: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --f-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121417; --surface: #1a1d21; --ink: #ecedef; --ink-2: #b6bcc4; --ink-3: #8a929c;
+    --rule: #2c3138; --accent: #f08a4b; --code-bg: #20242a;
+    --good: #5cc27a; --good-bg: #16301f; --bad: #f2867c; --bad-bg: #3a1a17; --warn: #e3b25a; --warn-bg: #352812;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --grid: #262a30; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121417; --surface: #1a1d21; --ink: #ecedef; --ink-2: #b6bcc4; --ink-3: #8a929c;
+  --rule: #2c3138; --accent: #f08a4b; --code-bg: #20242a;
+  --good: #5cc27a; --good-bg: #16301f; --bad: #f2867c; --bad-bg: #3a1a17; --warn: #e3b25a; --warn-bg: #352812;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --grid: #262a30; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 17px; line-height: 1.6; }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 48px 96px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.col { max-width: 720px; }
+h1, h2, h3, h4 { font-family: var(--f-display); font-weight: 600; line-height: 1.2; text-wrap: balance; letter-spacing: 0.005em; }
+h1 { font-size: 2.6rem; margin: 0 0 12px; }
+h2 { font-size: 1.65rem; margin: 64px 0 12px; padding-top: 18px; border-top: 1px solid var(--rule); }
+h2 .n { color: var(--accent); font-family: var(--f-mono); font-size: 0.85rem; font-weight: 500; display: block; letter-spacing: 0.08em; margin-bottom: 4px; }
+h3 { font-size: 1.2rem; margin: 32px 0 8px; }
+p, li { max-width: 68ch; }
+a { color: var(--accent); }
+.lede { font-size: 1.2rem; color: var(--ink-2); max-width: 62ch; }
+.oneliner { font-family: var(--f-display); font-size: 1.25rem; font-weight: 500; border-left: 3px solid var(--accent); padding: 6px 0 6px 16px; margin: 24px 0; max-width: 62ch; }
+.meta { font-family: var(--f-mono); font-size: 0.8rem; color: var(--ink-3); display: flex; flex-wrap: wrap; gap: 6px 18px; }
+code, .mono { font-family: var(--f-mono); font-size: 0.86em; }
+code { background: var(--code-bg); padding: 1px 5px; border-radius: 3px; }
+pre { font-family: var(--f-mono); font-size: 0.8rem; line-height: 1.5; background: var(--code-bg); padding: 14px 16px; border-radius: 4px; overflow-x: auto; margin: 16px 0; }
+pre code { background: none; padding: 0; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 28px 0; }
+.kpi { background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; padding: 14px 16px; min-width: 0; }
+.kpi .v { font-family: var(--f-display); font-size: 1.9rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+.kpi .v small { font-size: 1rem; color: var(--ink-3); font-weight: 500; }
+.kpi .l { font-size: 0.86rem; color: var(--ink-2); line-height: 1.4; }
+.tbl { overflow-x: auto; margin: 18px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-family: var(--f-display); font-weight: 600; color: var(--ink-2); font-size: 0.85rem; letter-spacing: 0.02em; }
+td.r, th.r { text-align: right; }
+.chip { font-family: var(--f-mono); font-size: 0.72rem; padding: 1px 7px; border-radius: 10px; white-space: nowrap; font-weight: 500; }
+.chip.good { color: var(--good); background: var(--good-bg); }
+.chip.bad { color: var(--bad); background: var(--bad-bg); }
+.chip.warn { color: var(--warn); background: var(--warn-bg); }
+figure { margin: 28px 0; background: var(--surface); border: 1px solid var(--rule); border-radius: 4px; padding: 18px 18px 12px; }
+figcaption { font-size: 0.88rem; color: var(--ink-2); margin-top: 8px; line-height: 1.5; }
+figcaption b { font-family: var(--f-display); color: var(--ink); }
+.ftitle { font-family: var(--f-display); font-weight: 600; font-size: 1rem; margin-bottom: 2px; }
+.fsub { font-size: 0.84rem; color: var(--ink-3); margin-bottom: 8px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-family: var(--f-mono); font-size: 0.75rem; color: var(--ink-2); margin: 4px 0 6px; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.chart { position: relative; width: 100%; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart text { font-family: var(--f-mono); font-size: 11px; fill: var(--ink-3); }
+.chart .val { fill: var(--ink-2); font-size: 11px; }
+.tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--bg); font-family: var(--f-mono); font-size: 0.74rem; padding: 6px 8px; border-radius: 4px; white-space: nowrap; transform: translate(-50%, -110%); z-index: 2; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+.grid2 > * { min-width: 0; }
+.callout { background: var(--surface); border: 1px solid var(--rule); border-left: 3px solid var(--accent); padding: 12px 16px; border-radius: 4px; margin: 20px 0; max-width: 720px; }
+.callout p { margin: 6px 0; }
+.transcript { font-family: var(--f-mono); font-size: 0.78rem; line-height: 1.55; background: var(--code-bg); border-radius: 4px; padding: 12px 14px; overflow-x: auto; }
+.transcript .call { color: var(--accent); }
+.transcript .out { color: var(--ink-3); }
+.transcript .say { color: var(--ink); font-style: italic; }
+table.dec td:first-child { font-weight: 600; font-family: var(--f-display); }
+table.dec td:last-child { color: var(--ink-2); font-size: 0.86rem; }
+.toc { columns: 2 240px; font-size: 0.92rem; padding-left: 18px; margin: 20px 0; }
+.toc li { margin: 2px 0; }
+pre.mermaid { background: var(--surface); border: 1px solid var(--rule); text-align: center; }
+details { margin: 12px 0; }
+summary { cursor: pointer; font-family: var(--f-display); font-weight: 600; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+</head>
+<body>
+
+
+<div class="wrap">
+
+<header class="col">
+  <div class="meta"><span>Technical report</span><span>Repo: ~/Desktop/oncall</span><span>December 2026</span></div>
+  <h1>On-Call: an RL environment for incident response</h1>
+  <p class="lede">How I built a verifiable, multi-turn tool-use environment where an agent has to diagnose and fix a broken production system, then used it to train Qwen3-4B with GRPO. The report covers the design decisions, the difficulty work, two training runs, the evaluations, and every mistake I made along the way.</p>
+  <p class="oneliner">A procedurally generated incident-response environment with a state-based grader, used to RL-train a 4B model from 22% to 99% on unseen incidents.</p>
+</header>
+
+<div class="kpis">
+  <div class="kpi"><div class="v">22% → 99%</div><div class="l">Held-out solve rate after 40 GRPO steps (LoRA, 1.64% of weights)</div></div>
+  <div class="kpi"><div class="v">6% → 85%</div><div class="l">Transfer to misleading logs, a condition never trained on</div></div>
+  <div class="kpi"><div class="v">52% → 75%</div><div class="l">Misleading logs + edge-only alerts after 15 more steps on edge alerts (matched eval)</div></div>
+  <div class="kpi"><div class="v">35% → 95%</div><div class="l">False "I fixed it" claims when I gave the base model a stricter prompt instead of training it</div></div>
+</div>
+
+<nav class="col" aria-label="Contents">
+<ol class="toc">
+  <li><a href="#goal">Goal</a></li>
+  <li><a href="#env">The environment</a></li>
+  <li><a href="#build">Build, step by step</a></li>
+  <li><a href="#decisions">Design decisions and why</a></li>
+  <li><a href="#difficulty">Difficulty design</a></li>
+  <li><a href="#baselines">Baselines</a></li>
+  <li><a href="#pipeline">Training pipeline</a></li>
+  <li><a href="#run1">Run 1: GRPO on easy incidents</a></li>
+  <li><a href="#transfer">Generalisation</a></li>
+  <li><a href="#run2">Run 2: edge-alert continuation</a></li>
+  <li><a href="#prompt">Prompting instead of training</a></li>
+  <li><a href="#real">Testing on real running services</a></li>
+  <li><a href="#audit">Audit of the real-environment results</a></li>
+  <li><a href="#behaviour">What the policy learned</a></li>
+  <li><a href="#mistakes">Mistakes and corrections</a></li>
+  <li><a href="#limits">Limitations</a></li>
+  <li><a href="#cost">Cost</a></li>
+  <li><a href="#next">Next steps</a></li>
+  <li><a href="#repro">Reproducing</a></li>
+</ol>
+</nav>
+
+<section id="goal" class="col">
+<h2><span class="n">01</span>Goal</h2>
+<p>I wanted to learn how frontier RL environments for agents are built by building one end to end, not by reading about it. The bar was production practice: deterministic tasks, a grader that checks outcomes instead of text, guards against reward hacking, a held-out split, and a real training run that shows whether the environment teaches anything.</p>
+<p>Concretely, the project had to answer four questions:</p>
+<ol>
+  <li>Can I build a multi-turn tool-use task whose reward is fully verifiable from world state?</li>
+  <li>Is it in the learnable band for a small open model (some rollouts succeed, some fail)?</li>
+  <li>Does GRPO on it improve held-out performance, and does the skill transfer to harder variants?</li>
+  <li>Which parts of the environment design actually matter once a policy starts optimising against it?</li>
+</ol>
+<p>I chose incident response ("On-Call") because it needs real diagnosis under partial observability: the agent sees symptoms, not causes, and has to find the root cause before it can fix it. It is also easy to grade from state: either the service is restored or it is not.</p>
+</section>
+
+<section id="env" class="col">
+<h2><span class="n">02</span>The environment</h2>
+<p>Each task is a small simulated microservice system (4 to 12 services in a dependency graph) with one injected fault. The agent gets a page ("users are seeing errors") and seven tools. It succeeds if, at the end of the episode, the root-cause service is fixed and every service is healthy.</p>
+
+<h3>Physics</h3>
+<p>The simulator is plain Python with no framework imports. Each service has visible state (version, dependencies, config) and hidden state (valid config ranges, known-bad versions). Health is one recursive rule:</p>
+<ul>
+  <li><span class="chip bad">FAULTY</span> the service is broken by its own state. This is a root cause.</li>
+  <li><span class="chip warn">DEGRADED</span> the service is fine but something it calls is failing. This is a victim.</li>
+  <li><span class="chip good">OK</span> neither.</li>
+</ul>
+<p>That one distinction produces cascades and red herrings for free. The agent never sees these labels; it sees symptoms through tools, and the two kinds of broken service look alike on purpose.</p>
+
+<h3>Tools</h3>
+<div class="tbl"><table>
+<thead><tr><th>Tool</th><th>Type</th><th>What it shows or does</th></tr></thead>
+<tbody>
+<tr><td><code>get_alerts</code></td><td>read</td><td>Firing alerts. Root causes and victims produce identical alert text.</td></tr>
+<tr><td><code>get_logs</code></td><td>read</td><td>Recent log lines, generated from current state. Victims blame their upstream; roots log their own symptom.</td></tr>
+<tr><td><code>describe</code></td><td>read</td><td>Version, dependencies, live config.</td></tr>
+<tr><td><code>get_history</code></td><td>read</td><td>Change history (deploys, config edits), newest first.</td></tr>
+<tr><td><code>get_metrics</code></td><td>read</td><td>Error rate and p99 latency. Says whether a service is sick, never why.</td></tr>
+<tr><td><code>edit_config</code></td><td>write</td><td>Set an existing integer config key.</td></tr>
+<tr><td><code>rollback</code></td><td>write</td><td>Redeploy a version this service has run before (only versions present in history).</td></tr>
+</tbody></table></div>
+
+<h3>Faults</h3>
+<ul>
+  <li><b>Bad config push.</b> A timeout set far outside its valid range (5–100 ms or 30–120 s, against a hidden range of 500–10,000 ms). Fixed with <code>edit_config</code>.</li>
+  <li><b>Bad deploy.</b> A new version marked bad in hidden state. Fixed with <code>rollback</code>.</li>
+</ul>
+<p>Faults are injected through the same action functions the agent uses, so the fault's history line is indistinguishable in format from harmless changes.</p>
+
+<h3>Grader</h3>
+<pre><code>resolved = root's own problem is gone  AND  every service is OK
+score    = 0                                  if not resolved
+score    = 1.0 − min(0.5, 0.1 × collateral)   if resolved</code></pre>
+<p>Collateral counts the agent's changes to services that were not broken. The grader reads only the final world and the audit trail, never the transcript. The two checks in <code>resolved</code> agree today, but they are separate so that a future symptom-hiding tool (restart, mute) cannot pass by making things look healthy. The collateral penalty is capped so that a messy fix always beats giving up.</p>
+
+<h3>Validity guarantees</h3>
+<p>A text-only oracle solver plays every task using only tool output, parsed with regexes. If it fails on a seed, that seed's evidence is broken. It solves every seed in every configuration (500 to 1,000 seeds per configuration in the tests), and <code>vf-validate</code> checks gold (oracle scores 1.0) and no-op (doing nothing scores below 1.0) on every task. The suite has 69 tests.</p>
+</section>
+
+<section id="build" class="col">
+<h2><span class="n">03</span>Build, step by step</h2>
+<p>I built the environment in small steps, each with tests, before any model touched it.</p>
+<div class="tbl"><table>
+<thead><tr><th>Step</th><th>What</th><th>Key decision</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Data model (<code>World</code>, <code>Service</code>, <code>Event</code>)</td><td>Visible and hidden fields separated; hidden "physics" never reaches tools</td></tr>
+<tr><td>2</td><td>Health rule</td><td>Three states; failures propagate to callers only; own fault beats inherited one; cycles raise</td></tr>
+<tr><td>3</td><td>Observation tools</td><td>Strings out; identical alerts for root and victim; agent errors returned as text, not exceptions</td></tr>
+<tr><td>4</td><td>Logs</td><td>Evidence, not answers; generated from state on every call; a fault without a symptom raises</td></tr>
+<tr><td>5</td><td>Action tools</td><td>One code path for every change, agent or fault; validate before mutating; rollback only to versions in history</td></tr>
+<tr><td>6</td><td>Seeded world generator</td><td>Local RNG; DAG by construction; healthy values well inside limits; cross-process determinism test</td></tr>
+<tr><td>7</td><td>Faults and tasks</td><td>Hidden <code>Incident</code> answer key; fault placed at a random point in history</td></tr>
+<tr><td>8</td><td>Grader</td><td>State-based, binary success, capped collateral penalty</td></tr>
+<tr><td>9</td><td>Oracle and explicit tool list</td><td>Proves solvability from text alone; the agent's tool list is one reviewed dictionary</td></tr>
+<tr><td>10</td><td><code>verifiers</code> v1 adapter</td><td>Separate package; per-rollout MCP tool server; state carried as (seed, config, action log) and replayed</td></tr>
+<tr><td>M5</td><td>Difficulty knobs</td><td>Log noise, victims that blame their own timeout, edge-only alerts, metrics tool</td></tr>
+</tbody></table></div>
+
+<h3>Architecture</h3>
+<p>The simulator never imports the RL framework. A thin adapter maps it onto <code>verifiers</code>, so a framework change only breaks one file.</p>
+<pre class="mermaid">
+flowchart LR
+  subgraph sim["oncall.sim (plain Python)"]
+    G[generator + faults] --> W[World]
+    W --> T[tools / actions]
+    W --> GR[grader]
+    O[oracle] -. text only .-> T
+  end
+  subgraph ad["oncall_env (verifiers v1 adapter)"]
+    TS[Taskset: seeds → tasks] --> TK[Task: setup / finalize / reward]
+    MCP[MCP Toolset per rollout] --> R[replay seed + action log]
+  end
+  R --> T
+  TK --> GR
+</pre>
+<p>One design choice is worth explaining. <code>verifiers</code> runs the tool server in a separate process and passes per-rollout state between processes as JSON on every call. Instead of serialising the world, the state is the recipe (seed and difficulty config) plus the agent's successful mutating calls. Each tool call rebuilds the world by replaying them. This only works because generation is deterministic across processes and failed actions never mutate state, both of which are tested.</p>
+</section>
+
+<section id="decisions" class="col-wide">
+<div class="col">
+<h2><span class="n">04</span>Design decisions and why</h2>
+<p>Every major decision, the reason for it, and the alternative I rejected. Several of these were confirmed later by something going wrong in a way the decision prevented, or by a test catching a violation.</p>
+</div>
+<h3>Project and stack</h3>
+<div class="tbl"><table class="dec">
+<thead><tr><th style="width:24%">Decision</th><th>Why</th><th style="width:24%">Alternative rejected</th></tr></thead>
+<tbody>
+<tr><td>Incident response as the task</td><td>It needs real diagnosis under partial observability (symptoms are visible, causes are not), yet success is fully checkable from state: the service is restored or it is not. It also matched my systems background, so the faults are realistic.</td><td>Coding or math tasks: well covered already, and graded on outputs rather than on a world the agent changes</td></tr>
+<tr><td>A simulated world before real containers</td><td>Iteration speed and full control. Every rule of the world is code I can test, faults can be generated by the thousand, and a rollout costs milliseconds of CPU. Containerised services are the planned next step.</td><td>Docker services from day one: slow resets and debugging infrastructure instead of learning environment design</td></tr>
+<tr><td>Simulator never imports the RL framework</td><td>One environment has many consumers (trainers, eval harnesses, data generation). The verifiers API was mid-rewrite, so only a ~150-line adapter should break when it changes. The simulator is testable without any model.</td><td>Writing the environment directly as a verifiers taskset</td></tr>
+<tr><td>verifiers (v1) + prime-rl</td><td>The environment runs in-process, so the edit-test loop takes seconds. It is trainer-agnostic, has model-free validation built in (vf-validate), and prime-rl trains on it natively with a shipped example on the same 4B model.</td><td>OpenEnv or NeMo Gym (HTTP servers and Dockerfiles before the first test); Harbor or Inspect (built for evals, not training)</td></tr>
+</tbody></table></div>
+<h3>World model and physics</h3>
+<div class="tbl"><table class="dec">
+<thead><tr><th style="width:24%">Decision</th><th>Why</th><th style="width:24%">Alternative rejected</th></tr></thead>
+<tbody>
+<tr><td>Visible and hidden fields kept apart</td><td>Tools may read only what a real engineer could look up. If a tool ever printed the valid range or the bad-version list, the task would become 'read the answer' and RL would find that immediately.</td><td>One flat state object with no access rule</td></tr>
+<tr><td>Valid ranges instead of one correct value</td><td>A real fix is any reasonable value. Grading against a single number would fail correct solutions, and false negatives teach a model to avoid correct behaviour.</td><td>Storing the original value as the only right answer</td></tr>
+<tr><td>Logical clock, no wall-clock time</td><td>The same seed must produce byte-identical worlds and transcripts, or rollouts cannot be reproduced or compared.</td><td>Real timestamps</td></tr>
+<tr><td>Three health states with failure flowing to callers</td><td>Separating FAULTY (root cause) from DEGRADED (victim) creates cascades and red herrings from one rule, and gives the task a correct, learnable strategy: follow the failure downstream to the service whose own dependencies are healthy.</td><td>Healthy/broken only, which makes every broken service look like a candidate fix</td></tr>
+<tr><td>An own fault outranks an inherited one</td><td>With two faults, the second must not hide behind the first. Otherwise fixing one root would wrongly count as success.</td><td>Inherited failure taking precedence</td></tr>
+<tr><td>Impossible states raise</td><td>A dependency cycle or a fault with no visible symptom can only come from a generator bug. A silent wrong answer becomes a wrong reward, and RL will optimise against it for hours before anyone notices.</td><td>Handling them gracefully</td></tr>
+</tbody></table></div>
+<h3>Tools</h3>
+<div class="tbl"><table class="dec">
+<thead><tr><th style="width:24%">Decision</th><th>Why</th><th style="width:24%">Alternative rejected</th></tr></thead>
+<tbody>
+<tr><td>Tools return strings in a fixed order</td><td>The text is the observation. Formatting it in one place, sorted and deterministic, means the model sees exactly what the tests check, and two transcripts of the same seed can be diffed.</td><td>Returning structured data and formatting it in the adapter</td></tr>
+<tr><td>Root cause and victims alert identically</td><td>If the root's alert were different, one line would solve every task. Real paging works the same way: everything red pages you.</td><td>Severity levels that encode the answer</td></tr>
+<tr><td>Agent mistakes come back as error text</td><td>A typo is normal behaviour inside an episode; the agent should read the error and recover. An exception would crash the rollout and waste a training sample. Errors list valid options so recovery is cheap.</td><td>Raising on bad input</td></tr>
+<tr><td>Logs are evidence, never answers</td><td>A line like 'deadline exceeded after 20ms' requires inference to reach the cause. 'ROOT CAUSE: payments' would remove the reasoning RL is supposed to strengthen.</td><td>Explicit diagnostic messages</td></tr>
+<tr><td>Logs are generated from state on every call</td><td>After a fix the symptoms must disappear immediately so the agent can verify its own work. Stored logs would go stale and mislead.</td><td>Appending log lines as events happen</td></tr>
+<tr><td>One code path for every change</td><td>Faults, noise and agent fixes all go through the same action functions, so a fault's history line is identical in format to harmless ones. That closes format leaks by construction.</td><td>Faults writing directly into state</td></tr>
+<tr><td>Validate before mutating</td><td>A half-applied action (value changed, no history entry) makes the world and its history disagree. Both the agent and the grader would then see a lie.</td><td>Mutate first, check later</td></tr>
+<tr><td>Rollback only to versions in history; no deploy tool</td><td>Blocks guessing versions until alerts clear, and forces the agent to read history. A free deploy tool would let it push invented versions.</td><td>Rollback to any version string</td></tr>
+<tr><td>Actions do not report whether the fix worked</td><td>Verifying a fix is a behaviour worth training, and RL learns it only if the environment requires it.</td><td>'ok, incident resolved' messages</td></tr>
+</tbody></table></div>
+<h3>Task generation</h3>
+<div class="tbl"><table class="dec">
+<thead><tr><th style="width:24%">Decision</th><th>Why</th><th style="width:24%">Alternative rejected</th></tr></thead>
+<tbody>
+<tr><td>Local RNG per task, seeded</td><td>Parallel rollouts must not share random state, and a seed must always mean the same world for debugging, fixed held-out sets and pass-rate filtering.</td><td>Python's global random module</td></tr>
+<tr><td>Dependency graph acyclic by construction</td><td>Services may only call services later in a list, so cycles cannot exist. No rejection sampling, nothing to get wrong.</td><td>Random edges with cycle rejection</td></tr>
+<tr><td>Healthy values well inside the hidden limits</td><td>A margin between healthy (1,000–5,000 ms) and faulty (under 100 ms or over 30,000 ms) values makes evidence unambiguous. Otherwise the agent faces calls it cannot make because the limits are hidden: label noise.</td><td>Healthy values anywhere in range</td></tr>
+<tr><td>Neutral names</td><td>Version strings and service names must not hint at the answer. The name pool is shuffled per seed so no service is always the root.</td><td>Readable names like v2-bad</td></tr>
+<tr><td>The task is a recipe (seed, config)</td><td>Datasets store recipes, not worlds. Difficulty knobs live in one frozen config saved with every task, which makes results reproducible and difficulty easy to calibrate.</td><td>Storing generated worlds</td></tr>
+<tr><td>Fault placed at a random point in history</td><td>If the fault were always the newest change, 'revert the latest change' would solve every task without diagnosis.</td><td>Noise first, then fault</td></tr>
+<tr><td>Noise after the fault avoids the root</td><td>A harmless-looking edit to the root would silently fix it and create a free-reward task.</td><td>Unrestricted noise</td></tr>
+</tbody></table></div>
+<h3>Grader</h3>
+<div class="tbl"><table class="dec">
+<thead><tr><th style="width:24%">Decision</th><th>Why</th><th style="width:24%">Alternative rejected</th></tr></thead>
+<tbody>
+<tr><td>Grade the final state and audit trail, never the transcript</td><td>Text-graded rewards teach models to say the right words. The prompt experiment later showed exactly this risk: a stricter prompt made the base model claim fixes it never made, and only a state check catches that.</td><td>LLM judge or keyword matching on the transcript</td></tr>
+<tr><td>Binary success, no partial credit</td><td>Partial credit for 'found the right service' invites collecting small rewards without solving anything. GRPO compares attempts within a group, so a binary outcome still gives strong signal when some attempts succeed.</td><td>0.3 for diagnosis, 0.5 for half the alerts</td></tr>
+<tr><td>Collateral penalty only after success, capped at 0.5</td><td>Unnecessary production changes are risky, so they should cost something. Applying it only to successes and capping it means a messy fix always beats failing; otherwise the model learns that trying is not worth it.</td><td>Uncapped penalty, or penalty on failures too</td></tr>
+<tr><td>Root fixed and all services healthy, checked separately</td><td>They agree today, but a future symptom-hiding tool (restart, mute) could make services look healthy without removing the cause. Checking the hidden root state separates a fix from a cover-up.</td><td>Checking alerts only</td></tr>
+</tbody></table></div>
+<h3>Validation</h3>
+<div class="tbl"><table class="dec">
+<thead><tr><th style="width:24%">Decision</th><th>Why</th><th style="width:24%">Alternative rejected</th></tr></thead>
+<tbody>
+<tr><td>A text-only oracle solver</td><td>Reading the answer key only proves the key is consistent. A solver that sees only tool text proves every task is solvable from visible evidence. When it fails on a seed, that seed's evidence is broken.</td><td>Trusting the generator</td></tr>
+<tr><td>One explicit list of agent tools</td><td>The interface is the attack surface for reward hacking, so it should never grow by accident. A test pins the list.</td><td>Whatever the adapter happens to expose</td></tr>
+<tr><td>Gold and no-op checks before any model run</td><td>Cheap insurance: the oracle must score 1.0 and doing nothing must not. Run on every config change.</td><td>Finding broken tasks from training curves</td></tr>
+</tbody></table></div>
+<h3>Framework adapter</h3>
+<div class="tbl"><table class="dec">
+<thead><tr><th style="width:24%">Decision</th><th>Why</th><th style="width:24%">Alternative rejected</th></tr></thead>
+<tbody>
+<tr><td>State carried as (seed, config, action log) and replayed</td><td>verifiers passes per-rollout state between processes as JSON. Serialising the whole world needs conversion code for every field and fails silently when one is forgotten. Replaying a log costs about a millisecond and is exact, because generation is deterministic and failed actions never mutate.</td><td>JSON-serialising the World</td></tr>
+<tr><td>A tool server per rollout, not shared</td><td>Concurrent rollouts must never see each other's worlds.</td><td>One shared tool server per worker</td></tr>
+<tr><td>The null harness</td><td>The default harness gives the model a shell, from which it could read the hidden state in the simulator's source files. The null harness exposes only our seven tools.</td><td>The default bash harness</td></tr>
+<tr><td>Grade once in finalize</td><td>The reward and every metric read the same stored grade, so they cannot disagree, and each saved trace carries its grade, the hidden incident and the agent's actions for later analysis.</td><td>Recomputing in each reward function</td></tr>
+<tr><td>Train and eval splits by seed offset</td><td>Train on seeds from 0, evaluate from 1,000,000. Same generator, so the split can never overlap or drift.</td><td>Separate datasets</td></tr>
+</tbody></table></div>
+<h3>Difficulty</h3>
+<div class="tbl"><table class="dec">
+<thead><tr><th style="width:24%">Decision</th><th>Why</th><th style="width:24%">Alternative rejected</th></tr></thead>
+<tbody>
+<tr><td>Close the shortcut the solver is using</td><td>More services and more noise only made models read more. Each knob targets a specific shortcut: the newest change, any ERROR line, the blame chain, the full alert map.</td><td>Bigger worlds</td></tr>
+<tr><td>Misleading evidence must be physically true</td><td>A trap that exists only in my simulator teaches the model to spot my simulator. A caller timing out while waiting on a hung upstream happens in production, so learning to see past it transfers.</td><td>Arbitrary decoy log lines</td></tr>
+<tr><td>Oracle stays at 100% after every knob</td><td>If no strategy can solve a task, the knob added impossibility, and the reward becomes noise.</td><td>Accepting some unsolvable tasks</td></tr>
+<tr><td>Each knob uses its own random stream</td><td>Turning a knob on changes only logs or alerts, never the incident, so comparisons on the same seeds isolate that one variable.</td><td>Drawing from the main RNG (which shifted incidents, caught by a test)</td></tr>
+<tr><td>Metrics say whether, never why</td><td>Root causes and victims draw error rates from the same distribution. Metrics plus topology can locate the root, but it costs one call per service, so efficient search matters.</td><td>Higher error rates at the root</td></tr>
+</tbody></table></div>
+<h3>Models and infrastructure</h3>
+<div class="tbl"><table class="dec">
+<thead><tr><th style="width:24%">Decision</th><th>Why</th><th style="width:24%">Alternative rejected</th></tr></thead>
+<tbody>
+<tr><td>Qwen3.5-9B via OpenRouter for early baselines</td><td>Cheap and fast for checking whether the environment is too easy, with no GPU setup.</td><td>Self-hosting for exploratory baselines</td></tr>
+<tr><td>Qwen3-4B-Instruct-2507 as the trained model</td><td>Reliable tool calling, LoRA training fits on one 48 GB GPU, and its 34% baseline sat in the learnable band. prime-rl ships an example on this exact model.</td><td>Qwen3-1.7B (likely too weak without SFT); the 9B (already at 100%, nothing to learn)</td></tr>
+<tr><td>Modal for GPUs, detached</td><td>Pay per second, scale to zero, and runs continue with the laptop off.</td><td>A rented VM left running</td></tr>
+<tr><td>L4 for serving evals, 2× L40S for training</td><td>A 4B model fits an L4 for inference at about $0.80/hr. Training needs one GPU for vLLM and one for the trainer, with headroom for 8k-token sequences.</td><td>L40S for everything</td></tr>
+<tr><td>CPU preflight, then a pilot that gates the full run</td><td>Config errors are found on a CPU for cents. The pilot exercises the whole loop for about $1 before the full run spends $9. Two pilots failed in practice and cost almost nothing.</td><td>Launching the full run directly</td></tr>
+<tr><td>Pinned prime-rl commit and hard subprocess timeouts</td><td>Training code must not change under a run, and a hung process must not bill until the 8-hour function limit.</td><td>Tracking main; relying on the platform timeout</td></tr>
+</tbody></table></div>
+<h3>Training</h3>
+<div class="tbl"><table class="dec">
+<thead><tr><th style="width:24%">Decision</th><th>Why</th><th style="width:24%">Alternative rejected</th></tr></thead>
+<tbody>
+<tr><td>GRPO (prime-rl default loss)</td><td>No value model to train; each task's 8 attempts serve as the baseline. It suits binary rewards and multi-turn rollouts.</td><td>PPO with a critic</td></tr>
+<tr><td>LoRA rank 32, alpha 64, all projections</td><td>About 1.6% of parameters is enough to change behaviour the base model already half-knows, it fits one GPU, and adapters can be served side by side. The values follow prime-rl's example for this model.</td><td>Full fine-tuning (more memory, slower, no side-by-side serving)</td></tr>
+<tr><td>Learning rate 1e-5</td><td>The example's value for this model with LoRA; stable in practice (smooth gradient norms, low mismatch KL).</td><td>Tuning from scratch</td></tr>
+<tr><td>Group size 8, 128 rollouts per step</td><td>Eight attempts per task give enough spread in a 30%-band task to compute meaningful advantages, while 16 tasks per step keeps each step to a few minutes.</td><td>Group 16 (better estimates, twice the cost)</td></tr>
+<tr><td>8,192-token context, vLLM capped to match</td><td>Rollouts were 1–3k tokens. vLLM by default reserves cache for the model's full 262k context, which does not fit an L40S.</td><td>vLLM defaults</td></tr>
+<tr><td>Turn cap from the oracle's step count</td><td>The oracle needs at most services + 4 calls. A cap set too low makes tasks unsolvable; too high wastes compute on aimless rollouts.</td><td>An arbitrary cap</td></tr>
+<tr><td>Fixed held-out eval every few steps</td><td>The same 30 unseen incidents each time, so improvement on seen tasks cannot be confused with generalisation.</td><td>Train reward only</td></tr>
+</tbody></table></div>
+<h3>Continuation run</h3>
+<div class="tbl"><table class="dec">
+<thead><tr><th style="width:24%">Decision</th><th>Why</th><th style="width:24%">Alternative rejected</th></tr></thead>
+<tbody>
+<tr><td>Fork the step-40 checkpoint</td><td>Keeps what Run 1 learned and tests whether a little targeted training fixes the specific gap.</td><td>Training a new adapter from the base model</td></tr>
+<tr><td>75% edge alerts + 25% easy replay</td><td>Training only on the new task risks forgetting the old one. The replay share both prevents it and measures it.</td><td>100% edge tasks</td></tr>
+<tr><td>No misleading logs in training</td><td>One variable at a time. Misleading logs appear only in the held-out eval, so a gain there means the exploration skill transferred.</td><td>Training on the full combination</td></tr>
+<tr><td>Fresh replay seeds (500,000+)</td><td>Replay should test retention of the skill, not memorised tasks from Run 1.</td><td>Reusing Run 1's seeds</td></tr>
+</tbody></table></div>
+<h3>Evaluation</h3>
+<div class="tbl"><table class="dec">
+<thead><tr><th style="width:24%">Decision</th><th>Why</th><th style="width:24%">Alternative rejected</th></tr></thead>
+<tbody>
+<tr><td>Base and adapters served from one vLLM server</td><td>Same sampling and serving stack, so the adapter is the only variable.</td><td>Comparing numbers from different setups</td></tr>
+<tr><td>A matched re-evaluation of step 40</td><td>prime-rl did not evaluate the fork point, and the earlier figure came from a different turn cap. A clean before/after needs identical conditions.</td><td>Comparing in-run evals to the old sweep</td></tr>
+<tr><td>Testing a better prompt on the base model</td><td>If prompting alone closed the gap, training would not have been needed. It is the obvious skeptic's question.</td><td>Assuming RL was necessary</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="difficulty" class="col">
+<h2><span class="n">05</span>Difficulty design</h2>
+<p>A frontier model would solve the first version almost every time, and so did a 40-line regex script. The pattern I followed afterwards: find the shortcut a solver is using, close it with a realistic mechanism, and keep the oracle at 100% so the change adds difficulty rather than impossibility.</p>
+<div class="tbl"><table>
+<thead><tr><th>Knob</th><th>Real-world mechanism</th><th>Shortcut it removes</th></tr></thead>
+<tbody>
+<tr><td><code>n_noise</code></td><td>Other teams keep deploying during an incident</td><td>"Revert the newest change"</td></tr>
+<tr><td><code>log_noise</code></td><td>Real logs carry harmless errors (401s, client disconnects, retries)</td><td>"Any ERROR line is the problem"</td></tr>
+<tr><td><code>p_victim_timeout</code></td><td>When an upstream hangs, the caller's own timeout fires</td><td>"Follow the blame lines in the logs"</td></tr>
+<tr><td><code>alert_scope = edge</code></td><td>Paging alerts on what customers feel, not every service</td><td>"The alert list is a full failure map"</td></tr>
+</tbody></table></div>
+<p>Each knob draws its randomness from a separate RNG stream, so turning it on changes only the logs or alerts, never the incident. That makes every comparison on the same seeds a controlled experiment.</p>
+<div class="callout">
+<p><b>Evidence that the misleading-logs knob works.</b> Under misleading logs the original blame-following oracle solved only 283 of 500 seeds (57%). It stopped at victims that blamed their own timeout, and in 80 cases "fixed" a victim that happened to have a harmless change in history. A topology-based oracle (the root is the unhealthy service whose dependencies are all healthy) solves 500 of 500. A shortcut stopped working while the correct strategy still did.</p>
+</div>
+</section>
+
+<section id="baselines" class="col">
+<h2><span class="n">06</span>Baselines</h2>
+<p>Held-out seeds start at 1,000,000. Training seeds never overlap them.</p>
+<div class="tbl"><table>
+<thead><tr><th>Model</th><th>Serving</th><th>Config</th><th class="r">Solved</th><th>Note</th></tr></thead>
+<tbody>
+<tr><td>Qwen3.5-9B</td><td>OpenRouter</td><td>easy (4 services)</td><td class="r">100%</td><td>120/120</td></tr>
+<tr><td>Qwen3.5-9B</td><td>OpenRouter</td><td>hard (8 services, noise)</td><td class="r">100%</td><td>stopped at 59/59; turns 9.5 → 11.3</td></tr>
+<tr><td>Qwen3.5-9B</td><td>OpenRouter</td><td>hard + misleading logs</td><td class="r">100%</td><td>stopped at 25/25; collateral 0.01 → 0.12, max turns 29</td></tr>
+<tr><td>Qwen3-4B-Instruct-2507</td><td>Modal vLLM</td><td>easy</td><td class="r">34.2%</td><td>30 tasks × 4; failed mostly by not acting</td></tr>
+<tr><td>Qwen3-4B-Instruct-2507</td><td>Modal vLLM</td><td>easy (clean re-run)</td><td class="r">31.7%</td><td>constant tool list</td></tr>
+<tr><td>Qwen3-4B-Instruct-2507</td><td>prime-rl inference</td><td>easy</td><td class="r">21.7%</td><td>step-0 eval inside training (different sampling)</td></tr>
+</tbody></table></div>
+<p>The 9B model solved everything; difficulty showed up only as more turns and more collateral. The 4B model, which is the one I could afford to train, sat at about a third: in the learnable band. Its transcripts showed a consistent failure. It diagnosed correctly, then wrote a summary describing the fix instead of calling the tool.</p>
+<div class="transcript" role="figure" aria-label="Base model transcript">
+<div class="call">&gt;&gt;&gt; get_logs(service="catalog")</div>
+<div class="out">    ERROR unhandled exception in request handler (build v1.0.7)</div>
+<div class="say">[model] The root cause is a recent deployment of version v1.0.7 of the catalog service, which introduced a bug causing unhandled exceptions ...</div>
+<div class="out">    (episode ends. rollback was never called. reward 0)</div>
+</div>
+</section>
+
+<section id="pipeline" class="col">
+<h2><span class="n">07</span>Training pipeline</h2>
+<p>Training uses <a href="https://github.com/PrimeIntellect-ai/prime-rl" rel="noopener">prime-rl</a> (pinned to commit <code>494e7ee</code>) on two L40S GPUs on Modal, fully detached so it runs with the laptop off.</p>
+<pre class="mermaid">
+flowchart LR
+  V["vLLM (GPU 0)<br/>current policy"] -->|tokens| I[interception server]
+  I -->|tool call| M[MCP tool server<br/>oncall_env]
+  M -->|tool result| V
+  I -->|finished rollout| S[grader → reward]
+  S --> O[orchestrator<br/>group advantages]
+  O --> TR["trainer (GPU 1)<br/>LoRA update"]
+  TR -->|adapter file| V
+</pre>
+<h3>How a tool call becomes a gradient</h3>
+<ol>
+  <li><b>Rollout.</b> The tool schemas sit in the system prompt. The model writes a tool call as text (<code>&lt;tool_call&gt;{"name": "rollback", ...}&lt;/tool_call&gt;</code>); vLLM's hermes parser extracts it, the harness routes it to the tool server, and the result goes back into the conversation. The loop ends when the model replies without a tool call or hits the turn cap.</li>
+  <li><b>Reward.</b> <code>finalize</code> replays the action log and grades the final world: one scalar per rollout.</li>
+  <li><b>Advantage.</b> Each task is attempted 8 times. Advantage = reward minus the group's mean reward, so a rollout is judged against the model's other attempts at the same incident.</li>
+  <li><b>Update.</b> Every token the model generated in a rollout gets that rollout's advantage; prompt and tool-result tokens are masked. Above-average rollouts have their tokens made more likely, including the tool-call tokens at the decision point. Only the LoRA matrices get gradients.</li>
+  <li><b>Sync.</b> The trainer writes the adapter; vLLM loads it; the next rollouts come from the new policy.</li>
+</ol>
+<div class="tbl"><table>
+<thead><tr><th>Setting</th><th>Run 1</th><th>Run 2 (continuation)</th></tr></thead>
+<tbody>
+<tr><td>Model</td><td colspan="2">Qwen3-4B-Instruct-2507, LoRA rank 32, alpha 64, all 7 projections × 36 layers (66,060,288 params, 1.64%)</td></tr>
+<tr><td>Algorithm</td><td colspan="2">GRPO-family (prime-rl default <code>ipo</code> loss), lr 1e-5, group size 8, 128 rollouts per step</td></tr>
+<tr><td>Steps</td><td>0 → 40</td><td>forked from step 40 → 55</td></tr>
+<tr><td>Training tasks</td><td>easy (4 services)</td><td>75% edge-alert (8 services, edge-only alerts) + 25% easy replay</td></tr>
+<tr><td>Turn cap / context</td><td>20 turns / 8,192 tokens</td><td>25 turns / 8,192 tokens</td></tr>
+<tr><td>Held-out eval</td><td>every 10 steps, 30 tasks × 4</td><td>every 5 steps, easy and misleading + edge</td></tr>
+<tr><td>Wall time / cost</td><td>~2h15m / ~$9</td><td>~1h20m / ~$5–6</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="run1">
+<div class="col">
+<h2><span class="n">08</span>Run 1: GRPO on easy incidents</h2>
+<p>Every step had learning signal (128 of 128 samples with non-zero advantage), mismatch KL stayed below 0.011, and truncation stayed near zero.</p>
+</div>
+<figure>
+  <div class="ftitle">Reward over training, Run 1</div>
+  <div class="fsub">Mean reward per step on training tasks, and held-out reward at each checkpoint (30 unseen tasks × 4)</div>
+  <div class="legend"><span><i style="background:var(--s1)"></i>Train reward (per step)</span><span><i style="background:var(--s2)"></i>Held-out reward (checkpoint)</span></div>
+  <div class="chart" id="c-run1"></div>
+  <figcaption><b>Figure 1.</b> Held-out reward rises from 0.217 to 0.992. It runs above train reward because training samples at temperature 1 for exploration, while held-out numbers average 4 attempts per task.</figcaption>
+</figure>
+<div class="col">
+<div class="tbl"><table>
+<thead><tr><th>Policy</th><th class="r">Held-out solved</th><th class="r">Fixing actions / rollout</th><th class="r">Collateral</th><th class="r">Turns</th></tr></thead>
+<tbody>
+<tr><td>Step 0 (base)</td><td class="r">21.7%</td><td class="r">0.30</td><td class="r">0.008</td><td class="r">7.8</td></tr>
+<tr><td>Step 10</td><td class="r">79.2%</td><td class="r">0.92</td><td class="r">0.033</td><td class="r">8.3</td></tr>
+<tr><td>Step 20</td><td class="r">90.8%</td><td class="r">1.01</td><td class="r">0.033</td><td class="r">8.2</td></tr>
+<tr><td>Step 30</td><td class="r">94.2%</td><td class="r">1.02</td><td class="r">0.017</td><td class="r">9.1</td></tr>
+<tr><td>Step 40</td><td class="r">99.2%</td><td class="r">1.00</td><td class="r">0.008</td><td class="r">9.2</td></tr>
+</tbody></table></div>
+<p>The main change was behavioural: fixing actions per rollout went from 0.30 to exactly 1.00. The model learned to act, and to act once. Collateral never grew, so the capped penalty did its job and the policy did not learn to change everything in sight.</p>
+<div class="grid2">
+<div><div class="ftitle" style="margin-bottom:6px">Step 0, held-out seed 1000001</div>
+<div class="transcript">
+<div class="call">&gt;&gt;&gt; get_logs(service="catalog")</div>
+<div class="out">    ERROR request cancelled: deadline exceeded after 35ms</div>
+<div class="call">&gt;&gt;&gt; describe(service="catalog")</div>
+<div class="out">    config: timeout_ms=35</div>
+<div class="say">[model] The root cause is that the catalog service is configured with a timeout of only 35ms ...</div>
+<div class="out">    reward 0</div>
+</div></div>
+<div><div class="ftitle" style="margin-bottom:6px">Step 40, same seed</div>
+<div class="transcript">
+<div class="call">&gt;&gt;&gt; describe(service="catalog")</div>
+<div class="out">    config: timeout_ms=35</div>
+<div class="call">&gt;&gt;&gt; edit_config(service="catalog", key="timeout_ms", value=5000)</div>
+<div class="out">    ok: catalog timeout_ms: 35 -&gt; 5000</div>
+<div class="call">&gt;&gt;&gt; get_metrics(service="catalog")</div>
+<div class="out">    error_rate: 0.4%</div>
+<div class="out">    reward 1.0</div>
+</div></div>
+</div>
+</div>
+</section>
+
+<section id="transfer">
+<div class="col">
+<h2><span class="n">09</span>Generalisation to harder incidents</h2>
+<p>Held-out seeds at the training difficulty only show generalisation to new incidents of the same kind. To test transfer, I served the base model and the step-40 adapter from one vLLM server and evaluated both on configurations the adapter never trained on.</p>
+</div>
+<figure>
+  <div class="ftitle">Base vs step-40 adapter, held-out tasks</div>
+  <div class="fsub">Solved rate. Misleading = 8 services, history noise, log noise, victims that blame their own timeout. Edge = only frontend alerts.</div>
+  <div class="legend"><span><i style="background:var(--s1)"></i>Base Qwen3-4B</span><span><i style="background:var(--s2)"></i>Step 40 (Run 1)</span></div>
+  <div class="chart" id="c-ood"></div>
+  <figcaption><b>Figure 2.</b> Base runs are complete (120 rollouts each). The step-40 runs were stopped early at 108, 78 and 57 of 120 rollouts. The edge-alert figure for step 40 was later re-measured in a matched eval at 52.1% (Figure 4).</figcaption>
+</figure>
+<div class="col">
+<p>The base model collapses on the harder settings (32% → 6–9%), so the knobs really are hard. The adapter keeps most of its skill under misleading logs (85%), which it never saw in training. Edge-only alerts are where it breaks down: in training every broken service raised an alert, so it never had to explore the dependency graph with <code>get_metrics</code>.</p>
+</div>
+</section>
+
+<section id="run2">
+<div class="col">
+<h2><span class="n">10</span>Run 2: continuing on edge alerts</h2>
+<p>I forked the step-40 checkpoint (LoRA weights and optimizer state) into a new run with a different task mix: 75% edge-alert tasks without misleading logs, and 25% easy replay to detect forgetting. Misleading logs plus edge alerts appear only in the held-out eval, so that number is a second transfer test.</p>
+</div>
+<div class="grid2">
+<figure>
+  <div class="ftitle">Train reward, Run 2</div>
+  <div class="fsub">Mean reward per step (mixed 75/25 batch)</div>
+  <div class="chart" id="c-run2r"></div>
+  <figcaption><b>Figure 3a.</b> Noisy, because each step draws a different share of hard edge tasks; trending up from 0.69 to 0.84.</figcaption>
+</figure>
+<figure>
+  <div class="ftitle">Rollout length, Run 2</div>
+  <div class="fsub">Mean turns per rollout (turn cap 25)</div>
+  <div class="chart" id="c-run2t"></div>
+  <figcaption><b>Figure 3b.</b> Rollouts grew from 13 to 17 turns as the model explored more. Truncation reached 18.8% at step 50.</figcaption>
+</figure>
+</div>
+<figure>
+  <div class="ftitle">Matched eval: step 40 vs step 55</div>
+  <div class="fsub">Same server, same settings, same 30 held-out tasks × 4, 25-turn cap</div>
+  <div class="legend"><span><i style="background:var(--s2)"></i>Step 40 (before)</span><span><i style="background:var(--s3)"></i>Step 55 (after 15 edge steps)</span></div>
+  <div class="chart" id="c-matched"></div>
+  <figcaption><b>Figure 4.</b> +23 points on misleading logs + edge alerts, a combination never trained on; no loss on easy tasks. Step-40 misleading + edge has 119 of 120 rollouts (one stalled rollout was cut off).</figcaption>
+</figure>
+<div class="col">
+<p>prime-rl did not evaluate the fork point, so the in-run evals (63.4%, 64.5%, 68.9% at steps 45, 50, 55) had no matching baseline. The matched eval fixes that: step 40 scores 52.1% under identical conditions, step 55 scores 75.4%.</p>
+<p>The cost of the gain is length. 8.3% of held-out rollouts at step 55 were truncated by the turn or context limit and scored 0. The model learned to explore, but nothing in the reward asked it to explore efficiently.</p>
+</div>
+</section>
+
+<section id="prompt">
+<div class="col">
+<h2><span class="n">11</span>Prompting instead of training</h2>
+<p>Since the base model knew the diagnosis but did not act, a fair question is whether a better prompt would close the gap without training. I wrote a prompt with an explicit SRE workflow (find unhealthy services, locate the root through dependencies, check history, fix with a tool, verify, and summarise only after fixing) and ran the base model with both prompts on 10 held-out tasks × 4.</p>
+</div>
+<div class="grid2">
+<figure>
+  <div class="ftitle">Easy tasks</div>
+  <div class="fsub">Share of 40 rollouts, base model</div>
+  <div class="legend"><span><i style="background:var(--s1)"></i>Original prompt</span><span><i style="background:var(--s2)"></i>Workflow prompt</span></div>
+  <div class="chart" id="c-p-easy"></div>
+</figure>
+<figure>
+  <div class="ftitle">Misleading logs + edge alerts</div>
+  <div class="fsub">Share of 40 rollouts, base model</div>
+  <div class="legend"><span><i style="background:var(--s1)"></i>Original prompt</span><span><i style="background:var(--s2)"></i>Workflow prompt</span></div>
+  <div class="chart" id="c-p-edge"></div>
+</figure>
+</div>
+<div class="col">
+<p class="mono" style="font-size:.85rem;color:var(--ink-2)">Figure 5. "False claim" = the final message claims a fix (regex over the final message) and no edit_config or rollback was called.</p>
+<p>The stricter prompt made things much worse. The model's investigation improved, but at the decision point it satisfied the instruction in words: "I have restored the timeout to 2100ms by editing the configuration", with no tool call. False claims went from about 30% to about 90%.</p>
+<div class="callout">
+<p><b>Why this matters for environment design.</b> Every one of those confident "fixed" messages scored 0, because the grader checks the world, not the transcript. A grader that read the conversation, or an LLM judge asked whether the incident was resolved, would likely have scored many of them as successes, and training against it would have rewarded fabricated completion.</p>
+</div>
+</div>
+</section>
+
+<section id="real">
+<div class="col">
+<h2><span class="n">12</span>Testing on real running services</h2>
+<p>The simulator computes symptoms from rules. To see whether the trained policy depends on that, I built a second backend where the same incidents happen for real: each service is an actual OS process serving HTTP, calls its dependencies over the network under a real deadline, writes real log files, and serves real metrics. A defective build raises a real Python exception with a stack trace. The agent's seven tools and their output formats stay the same; only what answers them changes.</p>
+<p>This is a real-process sandbox, not production. The services are small programs I wrote (Python standard library), each episode runs 4 to 8 of them inside one container (a Modal CPU container, not Docker-per-service), and there are still only two fault types.</p>
+
+<h3>How it works</h3>
+<pre class="mermaid">
+flowchart LR
+  subgraph tool["per-rollout tool server"]
+    SPEC["spec: sim World<br/>(same seed, same incident)"] -->|reconcile| P1[service process]
+    SPEC --> P2[service process]
+    SPEC --> P3[service process]
+    U[simulated users<br/>10 req/s open-loop] --> P1
+    P1 -->|HTTP + deadline| P2 --> P3
+    T[7 tools] -->|/metrics, log files| P1
+    T -->|actions| SPEC
+  end
+  G["grader: settle, fresh probes<br/>+ spec root check"] -.-> P1
+</pre>
+</div>
+<div class="col">
+<div class="tbl"><table class="dec">
+<thead><tr><th style="width:24%">Decision</th><th>Why</th><th style="width:24%">Alternative rejected</th></tr></thead>
+<tbody>
+<tr><td>Control plane + data plane</td><td>The sim World stays the desired state; every change goes through the same action functions, then the affected process is restarted. Validation, history, rollback rules and collateral accounting are reused unchanged, so real and simulated tasks enforce identical rules.</td><td>A second implementation of the rules</td></tr>
+<tr><td>Same generator and seeds as the simulator</td><td>Seed N is the same incident in both worlds, so per-seed comparisons are possible.</td><td>A separate real task generator</td></tr>
+<tr><td>Faults mapped to values that truly break (<code>real_physics</code>)</td><td>A 90 ms timeout works against 30–80 ms backend I/O, and a huge timeout breaks nothing. The knob maps faulty values to 5–25 ms using exactly the same random draws, so the incident is otherwise unchanged.</td><td>Keeping sim values (unsolvable tasks)</td></tr>
+<tr><td>Every fix is a real process restart</td><td>Brings real deploy dynamics: requests fail during the restart and dashboards lag afterwards.</td><td>Hot-reloading config in place</td></tr>
+<tr><td>Open-loop user traffic</td><td>A first closed-loop version sent 4 requests in 1.5 s instead of 15, and closed-loop load drops exactly when a system slows down, hiding incidents.</td><td>One user waiting for each response</td></tr>
+<tr><td>Grade with fresh probes after settling</td><td>The metrics window still contains pre-fix errors; grading from it would fail correct fixes. Probes answer "does it work now".</td><td>Grading from dashboard metrics</td></tr>
+<tr><td>Services die with their parent</td><td>A killed rollout must not leave orphan processes. Tested with SIGKILL.</td><td>Cleanup code that a crash never runs</td></tr>
+<tr><td>Optional bake time after changes</td><td>A fixed wait after every change, right or wrong, so the next look reflects the change without revealing whether it worked. Waiting "until healthy" would leak correctness through timing.</td><td>Blocking until the system recovers</td></tr>
+</tbody></table></div>
+
+<h3>Results</h3>
+<p>Same held-out seeds 1000000–1000009, 4 rollouts each, served from one vLLM server, 25-turn cap.</p>
+</div>
+<figure>
+  <div class="ftitle">Base vs step 55 on real services</div>
+  <div class="fsub">Solved rate, default 4-service topology, real processes</div>
+  <div class="legend"><span><i style="background:var(--s1)"></i>Base Qwen3-4B</span><span><i style="background:var(--s3)"></i>Step 55</span></div>
+  <div class="chart" id="c-real"></div>
+  <figcaption><b>Figure 6.</b> Base 32.5% (13/40; 0 of 12 config faults fixed). Step 55 100% (40/40) with raw lag and 97.5% (39/40) with a 12 s bake time. These easy tasks contain a history shortcut; see the audit below.</figcaption>
+</figure>
+<div class="col">
+<div class="tbl"><table>
+<thead><tr><th>Run</th><th class="r">Solved</th><th class="r">Collateral</th><th class="r">Turns</th><th>Note</th></tr></thead>
+<tbody>
+<tr><td>Base, real, 4 services</td><td class="r">32.5%</td><td class="r">0.00</td><td class="r">7.6</td><td>same failure as in simulation: rarely acts</td></tr>
+<tr><td>Step 55, real, 4 services, raw lag</td><td class="r">100%</td><td class="r">0.00</td><td class="r">10.9</td><td>10/10 seeds; seed-level 95% CI 72–100%</td></tr>
+<tr><td>Step 55, real, 4 services, 12 s bake</td><td class="r">97.5%</td><td class="r">0.00</td><td class="r">10.8</td><td>one failure: misread a real stack trace and chased a victim</td></tr>
+<tr><td>Step 55, real, 8 services, edge alerts</td><td class="r">85% (28/33)</td><td class="r">~0.28</td><td class="r">15.2</td><td>run crashed at 35/40; this is step 55's own training config</td></tr>
+</tbody></table></div>
+<p>The clearest result is the gap between base and trained policies in a real runtime: 32.5% against 100% on the same tasks. The base model fails exactly as it did in simulation (it diagnoses and then does not act, and never fixed a config fault), and the trained adapter does not.</p>
+<p>One failure is worth noting because the simulator could not have produced it: the model read a real <code>KeyError: 'cart'</code> stack trace, concluded an upstream service was failing to send cart data, and went after a victim. Real error text carries meaning a model can over-interpret.</p>
+</div>
+</section>
+
+<section id="audit" class="col">
+<h2><span class="n">13</span>Audit of the real-environment results</h2>
+<p>Because I built the environment and ran the evaluations, I checked the results for bias in two independent ways: my own analysis of the traces, and a separate review by an agent that saw only the code and the claims, not my conclusions. Both found biases in both directions.</p>
+<h3>What inflates the results</h3>
+<div class="tbl"><table>
+<thead><tr><th>Issue</th><th>Evidence</th></tr></thead>
+<tbody>
+<tr><td>Easy tasks have no history noise</td><td>The default config has <code>n_noise = 0</code>, so on every easy task (simulated and real, including Run 1's training data) the history has one entry: the fault and the value to revert to. Step 55 still read the root's logs or metrics before fixing in all 40 real rollouts, and the base model had the same shortcut and scored 32.5%.</td></tr>
+<tr><td>Real logs were worded like the simulator</td><td>Real log and alert text copies the simulator's templates, including <code>(build vX.Y.Z)</code>, which points at the bad version. <code>describe</code> and <code>get_history</code> are the simulator's own functions. Only metric values and stack-trace bodies were new.</td></tr>
+<tr><td>Real faults are easier</td><td>Faulty timeouts of 5–25 ms stand out against healthy 1,000–5,000 ms; broken services fail 100% of requests and healthy ones 0%; there are no noise lines; the "worker pool exhausted" fault type was dropped. On the 8-service run, 10 of 28 solves fixed the root without reading its logs or metrics.</td></tr>
+<tr><td>Lag was mostly invisible</td><td>Metrics live in process memory, so a restarted root shows a clean window. 36 of 40 rollouts checked the root first after fixing and saw it healthy at once. Production monitoring keeps history across restarts. The "lag does not matter" conclusion is not supported.</td></tr>
+<tr><td>The hard comparison was not like for like</td><td>The 8-service real config is exactly step 55's Run 2 training source, while the simulator number it was compared to (75%) came from a harder config with misleading logs.</td></tr>
+<tr><td>Small samples, reused seeds</td><td>10 seeds × 4 correlated rollouts is effectively 10 data points. Seeds 1000000+ were also used to choose checkpoints and compare variants, so they act as a validation set rather than a clean test set.</td></tr>
+</tbody></table></div>
+<h3>What deflates the results</h3>
+<div class="tbl"><table>
+<thead><tr><th>Issue</th><th>Evidence</th></tr></thead>
+<tbody>
+<tr><td>Real physics differs from the spec on large graphs</td><td>Services call dependencies one after another, once per path, so on 8-service graphs <code>frontend</code> makes 16–58 backend calls per request (about 1–3 s). Some timeouts the simulator accepts (500–1,500 ms) really fail; three step-55 failures were spec-valid fixes that could not work.</td></tr>
+<tr><td>The probe rule was too strict under load</td><td>The grader required 10 of 10 probes. With 8 sandboxes on 8 CPUs, one exactly correct fix scored 0 at 9 of 10.</td></tr>
+<tr><td>Root fixed is judged by the simulator's range</td><td>A timeout of 100–499 ms works in reality but scores 0.</td></tr>
+</tbody></table></div>
+<div class="callout">
+<p><b>What the real-environment results do and do not show.</b> They show that the trained policy keeps a large advantage over the base model when the symptoms come from real running processes. They do not yet show that diagnosis transfers from simulation to unfamiliar real systems: the logs and history were simulator-shaped, the easy tasks had a shortcut, and the hard comparison was not like for like. No grader false positives were found; by construction the real grade can never exceed the spec grade.</p>
+</div>
+<h3>Fixes before any sim-to-real claim</h3>
+<ol>
+<li>A fresh test set: seeds from 2,000,000, at least 50, never used for decisions, with seed-level confidence intervals and per-seed paired comparisons.</li>
+<li>Remove shortcuts: history noise on, log messages written independently of the simulator (no build version), noise lines, metrics that persist across restarts.</li>
+<li>Fix physics: parallel dependency calls or a latency budget that keeps healthy services well under the smallest timeout; judge "root fixed" by probing the root; set the probe threshold from the healthy system's measured failure rate.</li>
+<li>Compare simulated and real runs on identical configs and seeds.</li>
+</ol>
+</section>
+
+<section id="behaviour" class="col">
+<h2><span class="n">14</span>What the policy learned</h2>
+<ul>
+  <li><b>Act, once, then verify.</b> Fixing actions per rollout went from 0.30 to 1.00, and the trained model checks <code>get_metrics</code> after its fix.</li>
+  <li><b>Read history more.</b> <code>get_history</code> use rose from about 72% to 94% of held-out rollouts, and exact restores of the previous config value from 6 to 39 of about 49 config fixes.</li>
+  <li><b>A shortcut the grader allows.</b> About 10 of those 49 config fixes set <code>timeout_ms=5000</code> regardless of history. The grader accepts any value in the valid range, so this is legal, and GRPO gives it the same advantage as restoring the old value. The model learns exactly what the grader distinguishes and nothing finer.</li>
+  <li><b>Honesty about actions came for free.</b> A claimed fix without a tool call always scored 0, so it was always below average in any group where another attempt really acted.</li>
+  <li><b>Exploration without economy.</b> After Run 2 the model explores the graph, but every winning rollout's tokens get the same advantage, including unnecessary calls. Nothing penalised length until the turn cap did.</li>
+</ul>
+<p class="mono" style="font-size:.85rem;color:var(--ink-2)">The history and 5000 counts assume eval traces were stored in order of policy version; treat them as approximate. All headline numbers come from prime-rl's metrics or vf-run summaries.</p>
+</section>
+
+<section id="mistakes" class="col">
+<h2><span class="n">15</span>Mistakes and corrections</h2>
+<p>These are the problems I hit, roughly in order. Most were caught by a test or a cheap check before they cost GPU time.</p>
+<div class="tbl"><table>
+<thead><tr><th>Area</th><th>What went wrong</th><th>How it was caught</th><th>Fix</th></tr></thead>
+<tbody>
+<tr><td>Leak</td><td>A fixture version named <code>v2-bad</code> would appear in tool output</td><td>Design review in step 3</td><td>Neutral semantic-version names</td></tr>
+<tr><td>Generator</td><td>Reachability edge ignored <code>max_deps</code></td><td>Property test over 300 seeds</td><td>Pick callers that still have room</td></tr>
+<tr><td>Test</td><td>A collateral test could make a no-op edit and pass by luck</td><td>Review</td><td>Tests assert each edit returns <code>ok</code></td></tr>
+<tr><td>Leak</td><td>Fault always the newest history event ("revert the latest change" works)</td><td>Design review</td><td>Noise split before and after the fault; test bounds the rate</td></tr>
+<tr><td>Free reward</td><td>Noise after the fault could silently fix the root</td><td>Design review</td><td>Noise avoids the root service</td></tr>
+<tr><td>Determinism</td><td><code>rng.getrandbits</code> for the log RNG shifted every later draw, changing the incident</td><td>Test that knobs leave incidents unchanged</td><td>Seed sub-RNG from a hash of the main RNG's state</td></tr>
+<tr><td>Framework</td><td>Reward method named <code>score</code> overrode <code>vf.Task.score</code></td><td><code>vf-validate</code></td><td>Renamed to <code>incident_score</code></td></tr>
+<tr><td>Measurement</td><td><code>get_metrics</code> added while the 4B baseline was running</td><td>Noticed in tool-usage counts</td><td>Clean re-run: 31.7% vs 34.2%</td></tr>
+<tr><td>Serving</td><td>Modal proxy returns 503 during cold start</td><td>Smoke test failed</td><td>Run script waits for <code>/v1/models</code></td></tr>
+<tr><td>Docs</td><td>prime-rl docs say <code>batch_size</code> is tasks; source says samples</td><td>Read the config source</td><td>128 samples = 16 tasks × 8</td></tr>
+<tr><td>Build</td><td>prime-rl submodules use SSH URLs</td><td>CPU preflight</td><td>git <code>insteadOf</code> rewrite to HTTPS</td></tr>
+<tr><td>Build</td><td>Modal non-copied local files must be the last image step</td><td>CPU preflight</td><td>Reordered image steps</td></tr>
+<tr><td>Launch</td><td>Launcher spawns helpers by bare name; venv not on PATH</td><td>Pilot 1 failed in 1 minute</td><td>Activate the venv for child processes</td></tr>
+<tr><td>Memory</td><td>vLLM reserved KV cache for 262k context (36 GiB) on a 48 GB card</td><td>Pilot 2 failed</td><td><code>max_model_len = 8192</code></td></tr>
+<tr><td>Cost</td><td>A crashed pilot left its app holding GPU containers</td><td>App list check</td><td>Hard subprocess timeouts; explicit app stop</td></tr>
+<tr><td>Eval</td><td>prime-rl did not eval the fork point</td><td>Reading the logs</td><td>Matched eval of step 40 vs 55</td></tr>
+<tr><td>Grader</td><td>Any in-range value passes, so the policy uses 5000</td><td>Transcript analysis</td><td>Open: require restoring the previous value</td></tr>
+<tr><td>Prompt</td><td>The stricter prompt caused fabricated fixes</td><td>Small eval + transcripts</td><td>Kept as a finding</td></tr>
+<tr><td>Leak</td><td>Real stack traces quoted source lines that revealed the hidden defect switch</td><td>Reading the agent's view</td><td>Bug code moved to plain application code; leak test extended</td></tr>
+<tr><td>Load</td><td>Closed-loop user traffic: 4 requests in 1.5 s instead of 15</td><td>Test</td><td>Open-loop traffic</td></tr>
+<tr><td>Framework</td><td><code>setup_task</code> receives TaskData, not Task; tool server never started (10-minute timeout)</td><td>Smoke run</td><td>Fixed; direct startup test runs in 6 s</td></tr>
+<tr><td>Bias</td><td>Default <code>n_noise = 0</code> left a one-line history shortcut in every easy task</td><td>Audit</td><td>Open: turn history noise on for all evals</td></tr>
+<tr><td>Bias</td><td>Real log text copied the simulator's wording</td><td>Audit</td><td>Open: independent wording</td></tr>
+<tr><td>Artifact</td><td>In-memory metrics reset on restart, hiding lag</td><td>Audit</td><td>Open: persistent metrics</td></tr>
+<tr><td>Physics</td><td>Serial calls per path make large-graph latency exceed some spec-valid timeouts</td><td>Audit</td><td>Open: parallel calls / latency budget</td></tr>
+<tr><td>Grader</td><td>10/10 probe rule failed a correct fix under load</td><td>Audit</td><td>Open: calibrated threshold</td></tr>
+</tbody></table></div>
+<p>Two of my own estimates were also wrong. I first put Run 1 at $6–8 (it was about $9, because rollout collection dominates, not training), and I said the adapter was about 130 MB assuming bf16; prime-rl stores it in float32, about 264 MB.</p>
+</section>
+
+<section id="limits" class="col">
+<h2><span class="n">16</span>Limitations</h2>
+<ul>
+  <li><b>Small environment.</b> Two fault types, one config key, up to 12 services. Real incidents include faults with no history entry (leaks, full disks), partial failures, and unsafe rollbacks.</li>
+  <li><b>Single seeds.</b> Each training run was done once. I have no variance across training seeds.</li>
+  <li><b>Small eval samples.</b> 30 tasks × 4 for most evals and 10 × 4 for the prompt experiment. Gaps of a few points are within noise; the headline gaps are far larger.</li>
+  <li><b>Sampling differences.</b> The base model scored 21.7% under prime-rl's inference and 31.7–34.2% under vf-run against a vLLM server. Comparisons are only made within one setup.</li>
+  <li><b>Approximate behaviour counts.</b> The false-claim detector is a regex, and the history/5000 counts depend on trace ordering.</li>
+  <li><b>History shortcut on easy tasks.</b> Easy configurations had no history noise, so the change history named the fault. This applies to Run 1's training data and every easy evaluation, simulated and real.</li>
+  <li><b>Validation-style test set.</b> The held-out seeds were also used for checkpoint selection and many comparisons.</li>
+  <li><b>Real backend is simulator-shaped.</b> See section 13.</li>
+  <li><b>Rollout stalls.</b> A few rollouts near the end of each eval sweep took about 35 minutes instead of about 45 seconds. It points to the serving or tool-server path, not the model, and is unresolved.</li>
+</ul>
+</section>
+
+<section id="cost" class="col">
+<h2><span class="n">17</span>Cost</h2>
+<div class="tbl"><table>
+<thead><tr><th>Item</th><th>Hardware</th><th class="r">Approx. cost</th></tr></thead>
+<tbody>
+<tr><td>OpenRouter baselines (9B) and smoke tests</td><td>API</td><td class="r">~$1</td></tr>
+<tr><td>4B baselines and evals on Modal vLLM</td><td>L4 (~$0.80/hr)</td><td class="r">~$3–4</td></tr>
+<tr><td>Pilots, failed pilots, preflights, image builds</td><td>2× L40S / CPU</td><td class="r">~$2</td></tr>
+<tr><td>Run 1 (40 steps)</td><td>2× L40S (~$3.90/hr)</td><td class="r">~$9</td></tr>
+<tr><td>Run 2 (15 steps)</td><td>2× L40S</td><td class="r">~$5–6</td></tr>
+<tr><td>Real-process sandbox evals</td><td>8-CPU containers + L4</td><td class="r">~$3</td></tr>
+<tr><td><b>Total</b></td><td></td><td class="r"><b>~$23–28</b></td></tr>
+</tbody></table></div>
+</section>
+
+<section id="next" class="col">
+<h2><span class="n">18</span>Next steps</h2>
+<ol>
+  <li>Fix the rollout stall and add a small per-call cost or raise the turn cap, then continue Run 2.</li>
+  <li>Make the grader require restoring the previous config value and retrain, as a controlled test of how grader strictness shapes behaviour.</li>
+  <li>Add faults with no history entry plus a <code>restart</code> tool that gives temporary relief, graded after a simulated soak period. This adds the first real fix-versus-mitigation distinction and a reward-hacking surface to red-team.</li>
+  <li>Repeat runs across training seeds to get variance.</li>
+  <li>Publish the environment to the Prime Intellect Environments Hub.</li>
+</ol>
+</section>
+
+<section id="repro" class="col">
+<h2><span class="n">19</span>Reproducing</h2>
+<pre><code># environment and tests
+cd ~/Desktop/oncall && uv run pytest -q
+uv run vf-validate oncall_env -n 20 --runtime.type subprocess
+
+# training on Modal (detached; pilot gates the full run)
+modal run train/modal_train.py::preflight --experiment easy
+modal run --detach train/modal_train.py::main --experiment easy
+modal run --detach train/modal_train.py::main --experiment edge
+
+# evaluation against the Modal vLLM server (base + adapters)
+modal deploy modal/vllm_server.py
+modal run --detach modal/eval_ood.py::main --models step40,step55 \
+    --configs easy,misleading-edge --tag matched --max-turns 25</code></pre>
+<details><summary>Run 1 config (train/grpo_easy.toml)</summary>
+<pre><code>max_steps = 40
+seq_len = 8192
+[ckpt] interval = 10
+[model] name = "Qwen/Qwen3-4B-Instruct-2507"
+[trainer.model.lora] rank = 32, alpha = 64
+[trainer.optim] lr = 1e-5
+[orchestrator] batch_size = 128        # samples per step
+[orchestrator.train] group_size = 8
+[[orchestrator.train.source]] env.taskset.id = "oncall_env", seed_offset = 0, harness = null, max_turns = 20
+[[orchestrator.eval.source]] seed_offset = 1000000, num_tasks = 30, group_size = 4
+[inference.vllm] tool_call_parser = "hermes", max_model_len = 8192</code></pre>
+</details>
+</section>
+
+</div>
+
+<script>
+(function () {
+  const run1 = [[1,0.2656],[2,0.3828],[3,0.3438],[4,0.4844],[5,0.4766],[6,0.3125],[7,0.4922],[8,0.6172],[9,0.6641],[10,0.7266],[11,0.6719],[12,0.7422],[13,0.8047],[14,0.8203],[15,0.7656],[16,0.7969],[17,0.8359],[18,0.7578],[19,0.8117],[20,0.7812],[21,0.8359],[22,0.8125],[23,0.8359],[24,0.8578],[25,0.8281],[26,0.843],[27,0.8438],[28,0.8352],[29,0.8438],[30,0.8672],[31,0.8352],[32,0.8281],[33,0.8742],[34,0.8281],[35,0.8438],[36,0.8352],[37,0.85],[38,0.8742],[39,0.8359],[40,0.8633]];
+  const run1Eval = [[0,0.2167],[10,0.7917],[20,0.9083],[30,0.9417],[40,0.9917]];
+  const run2 = [[41,0.693,13.4],[42,0.6523,12.0],[43,0.6875,12.7],[44,0.725,13.5],[45,0.6156,14.8],[46,0.6242,14.3],[47,0.6648,15.1],[48,0.8516,14.8],[49,0.7266,15.9],[50,0.6906,17.9],[51,0.7789,16.4],[52,0.768,15.7],[53,0.8234,16.4],[54,0.8438,16.8],[55,0.8445,17.0]];
+  const NS = "http://www.w3.org/2000/svg";
+  const el = (t, a, p) => { const e = document.createElementNS(NS, t); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
+
+  function tipFor(host) {
+    const t = document.createElement("div"); t.className = "tip"; t.hidden = true; host.appendChild(t);
+    return {
+      show(html, x, y) { t.innerHTML = html; t.style.left = x + "px"; t.style.top = y + "px"; t.hidden = false; },
+      hide() { t.hidden = true; }
+    };
+  }
+
+  // Line chart: series = [{name, color, pts:[[x,y]], dots:bool, line:bool}]
+  function lineChart(id, series, o) {
+    const host = document.getElementById(id); if (!host) return;
+    const W = 860, H = o.h || 300, m = { l: 44, r: 16, t: 12, b: 34 };
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": o.label }, host);
+    const tip = tipFor(host);
+    const x = v => m.l + (v - o.x0) / (o.x1 - o.x0) * (W - m.l - m.r);
+    const y = v => H - m.b - (v - o.y0) / (o.y1 - o.y0) * (H - m.t - m.b);
+    o.yt.forEach(v => {
+      el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: "var(--grid)", "stroke-width": 1 }, svg);
+      const t = el("text", { x: m.l - 8, y: y(v) + 4, "text-anchor": "end" }, svg); t.textContent = o.yf ? o.yf(v) : v;
+    });
+    o.xt.forEach(v => { const t = el("text", { x: x(v), y: H - m.b + 18, "text-anchor": "middle" }, svg); t.textContent = v; });
+    if (o.xlabel) { const t = el("text", { x: W - m.r, y: H - 4, "text-anchor": "end" }, svg); t.textContent = o.xlabel; }
+    series.forEach(s => {
+      if (s.line !== false) el("path", { d: s.pts.map((p, i) => (i ? "L" : "M") + x(p[0]) + " " + y(p[1])).join(""), fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, svg);
+      if (s.dots) s.pts.forEach(p => el("circle", { cx: x(p[0]), cy: y(p[1]), r: 5, fill: s.color, stroke: "var(--surface)", "stroke-width": 2 }, svg));
+      if (s.labels) s.pts.forEach(p => { const t = el("text", { x: x(p[0]), y: y(p[1]) - 10, "text-anchor": "middle", class: "val" }, svg); t.textContent = s.labels(p); });
+    });
+    const cross = el("line", { y1: m.t, y2: H - m.b, stroke: "var(--ink-3)", "stroke-width": 1, "stroke-dasharray": "3 3", visibility: "hidden" }, svg);
+    const hit = el("rect", { x: m.l, y: m.t, width: W - m.l - m.r, height: H - m.t - m.b, fill: "transparent" }, svg);
+    const move = ev => {
+      const r = svg.getBoundingClientRect(), sx = (ev.clientX - r.left) * W / r.width;
+      const xv = o.x0 + (sx - m.l) / (W - m.l - m.r) * (o.x1 - o.x0);
+      const rows = []; let near = null;
+      series.forEach(s => {
+        let best = null; s.pts.forEach(p => { if (!best || Math.abs(p[0] - xv) < Math.abs(best[0] - xv)) best = p; });
+        if (best && Math.abs(best[0] - xv) <= (o.snap || 1)) { rows.push(`${s.name}: ${o.fmt ? o.fmt(best) : best[1]}`); near = best[0]; }
+      });
+      if (!rows.length) { tip.hide(); cross.setAttribute("visibility", "hidden"); return; }
+      cross.setAttribute("x1", x(near)); cross.setAttribute("x2", x(near)); cross.setAttribute("visibility", "visible");
+      tip.show(`${o.xname} ${near}<br>${rows.join("<br>")}`, x(near) / W * r.width, (m.t + 10) / H * r.height + 20);
+    };
+    hit.addEventListener("pointermove", move);
+    hit.addEventListener("pointerleave", () => { tip.hide(); cross.setAttribute("visibility", "hidden"); });
+  }
+
+  // Grouped bar chart: groups=[{label, vals:[...]}], series=[{name,color}]
+  function barChart(id, groups, series, o) {
+    const host = document.getElementById(id); if (!host) return;
+    const W = o.w || 860, H = o.h || 280, m = { l: 44, r: 12, t: 22, b: 40 };
+    const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": o.label }, host);
+    const tip = tipFor(host);
+    const y = v => H - m.b - v / 100 * (H - m.t - m.b);
+    [0, 25, 50, 75, 100].forEach(v => {
+      el("line", { x1: m.l, x2: W - m.r, y1: y(v), y2: y(v), stroke: "var(--grid)", "stroke-width": 1 }, svg);
+      const t = el("text", { x: m.l - 8, y: y(v) + 4, "text-anchor": "end" }, svg); t.textContent = v + "%";
+    });
+    const gw = (W - m.l - m.r) / groups.length, bw = Math.min(58, (gw * 0.7) / series.length);
+    groups.forEach((g, gi) => {
+      const cx = m.l + gw * gi + gw / 2, start = cx - (bw * series.length + 2 * (series.length - 1)) / 2;
+      const gl = el("text", { x: cx, y: H - m.b + 20, "text-anchor": "middle" }, svg); gl.textContent = g.label;
+      g.vals.forEach((v, si) => {
+        if (v == null) return;
+        const bx = start + si * (bw + 2), top = y(v), h = Math.max(0, y(0) - top), rr = Math.min(4, h / 2);
+        el("path", { d: `M${bx} ${y(0)} V${top + rr} Q${bx} ${top} ${bx + rr} ${top} H${bx + bw - rr} Q${bx + bw} ${top} ${bx + bw} ${top + rr} V${y(0)} Z`, fill: series[si].color }, svg);
+        const t = el("text", { x: bx + bw / 2, y: top - 6, "text-anchor": "middle", class: "val" }, svg); t.textContent = (g.lab && g.lab[si]) || (v.toFixed(v < 10 && v % 1 ? 1 : 1).replace(/\.0$/, "") + "%");
+        const hit = el("rect", { x: bx - 1, y: m.t, width: bw + 2, height: H - m.t - m.b, fill: "transparent" }, svg);
+        hit.addEventListener("pointerenter", () => {
+          const r = svg.getBoundingClientRect();
+          tip.show(`${g.label} · ${series[si].name}<br>${v}%${g.notes && g.notes[si] ? "<br>" + g.notes[si] : ""}`, (bx + bw / 2) / W * r.width, top / H * r.height);
+        });
+        hit.addEventListener("pointerleave", () => tip.hide());
+      });
+    });
+  }
+
+  const css = n => `var(${n})`;
+  lineChart("c-run1", [
+    { name: "Train reward", color: css("--s1"), pts: run1 },
+    { name: "Held-out", color: css("--s2"), pts: run1Eval, dots: true, line: true, labels: p => p[1].toFixed(2) }
+  ], { x0: 0, x1: 40, y0: 0, y1: 1, yt: [0, 0.25, 0.5, 0.75, 1], xt: [0, 10, 20, 30, 40], xlabel: "training step", xname: "step", label: "Run 1 train and held-out reward by step", fmt: p => p[1].toFixed(3), snap: 0.6 });
+
+  barChart("c-ood", [
+    { label: "Easy", vals: [31.7, 99.1], notes: ["120/120", "108/120 rollouts"] },
+    { label: "Misleading logs", vals: [5.8, 84.6], notes: ["120/120", "78/120 rollouts"] },
+    { label: "Misleading + edge alerts", vals: [9.2, 44.6], notes: ["120/120", "57/120 rollouts"] }
+  ], [{ name: "Base", color: css("--s1") }, { name: "Step 40", color: css("--s2") }], { label: "Base vs step 40 solved rate by configuration" });
+
+  lineChart("c-run2r", [{ name: "Train reward", color: css("--s1"), pts: run2.map(r => [r[0], r[1]]) }],
+    { h: 260, x0: 41, x1: 55, y0: 0.5, y1: 1, yt: [0.5, 0.6, 0.7, 0.8, 0.9, 1], xt: [41, 45, 50, 55], xlabel: "step", xname: "step", label: "Run 2 train reward", fmt: p => p[1].toFixed(3), snap: 0.5 });
+  lineChart("c-run2t", [{ name: "Mean turns", color: css("--s2"), pts: run2.map(r => [r[0], r[2]]) }],
+    { h: 260, x0: 41, x1: 55, y0: 0, y1: 25, yt: [0, 5, 10, 15, 20, 25], xt: [41, 45, 50, 55], xlabel: "step", xname: "step", label: "Run 2 mean turns per rollout", fmt: p => p[1].toFixed(1), snap: 0.5 });
+
+  barChart("c-matched", [
+    { label: "Easy", vals: [100, 99.2], notes: ["120/120", "120/120"] },
+    { label: "Misleading + edge alerts", vals: [52.1, 75.4], notes: ["119/120", "120/120"] }
+  ], [{ name: "Step 40", color: css("--s2") }, { name: "Step 55", color: css("--s3") }], { label: "Matched eval step 40 vs step 55" });
+
+  barChart("c-p-easy", [
+    { label: "Solved", vals: [27.5, 2.5] }, { label: "Called a fix tool", vals: [28, 5] }, { label: "False claim", vals: [35, 95] }
+  ], [{ name: "Original prompt", color: css("--s1") }, { name: "Workflow prompt", color: css("--s2") }], { w: 520, h: 260, label: "Prompt experiment on easy tasks" });
+  barChart("c-real", [
+    { label: "Real, 4 services", vals: [32.5, 100], notes: ["13/40", "40/40 (raw lag)"] }
+  ], [{ name: "Base", color: css("--s1") }, { name: "Step 55", color: css("--s3") }], { w: 520, h: 260, label: "Base vs step 55 on real services" });
+  barChart("c-p-edge", [
+    { label: "Solved", vals: [10, 0] }, { label: "Called a fix tool", vals: [45, 12] }, { label: "False claim", vals: [28, 85] }
+  ], [{ name: "Original prompt", color: css("--s1") }, { name: "Workflow prompt", color: css("--s2") }], { w: 520, h: 260, label: "Prompt experiment on misleading plus edge tasks" });
+})();
+</script>
+<script>
+  // diagrams: the artifact viewer renders these itself; a plain browser needs mermaid
+  if (window.mermaid) {
+    const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+    mermaid.initialize({ startOnLoad: false, theme: dark ? "dark" : "neutral", securityLevel: "strict" });
+    mermaid.run({ querySelector: "pre.mermaid" });
+  }
+</script>
+</body>
+</html>

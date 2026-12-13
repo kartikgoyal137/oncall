@@ -1,0 +1,60 @@
+# M6: first GRPO run on oncall_env (easy settings), Qwen3-4B-Instruct LoRA.
+# Template: prime-rl dev/examples/alphabet-sort (same model, multi-turn LoRA RL, no SFT).
+# Pilot overrides max_steps / batch sizes from the CLI (see train/modal_train.py).
+
+max_steps = 40
+seq_len = 8192                 # whole multi-turn rollout must fit: baseline rollouts ~1-3k tokens
+
+[ckpt]
+interval = 10                  # adapters every 10 steps, so a crash or timeout loses little
+
+[model]
+name = "Qwen/Qwen3-4B-Instruct-2507"
+
+[trainer.model.ac]             # activation checkpointing: trade compute for memory on long sequences
+
+[trainer.model.lora]
+rank = 32
+alpha = 64
+
+[trainer.optim]
+lr = 1e-5
+
+[orchestrator]
+batch_size = 128               # SAMPLES (rollouts) per step = 16 tasks x group_size 8
+
+[orchestrator.train]
+group_size = 8                 # GRPO compares 8 attempts at the same incident
+
+[orchestrator.train.sampling]
+max_completion_tokens = 768    # per model turn
+
+[[orchestrator.train.source]]
+name = "oncall-train"
+env.taskset.id = "oncall_env"
+env.taskset.seed_offset = 0    # train seeds 0..; never overlap eval seeds
+env.taskset.n_noise = 0       # pinned: all reported results used no history noise (old default)
+env.taskset.num_tasks = 2000
+env.agent.harness.id = "null"  # only our 7 tools: no shell
+env.agent.runtime.type = "subprocess"
+env.agent.max_turns = 20
+
+[orchestrator.eval]
+interval = 10
+
+[[orchestrator.eval.source]]
+name = "oncall-heldout"
+group_size = 4                 # same held-out seeds as the M2 baseline: 30 tasks x 4
+env.taskset.id = "oncall_env"
+env.taskset.seed_offset = 1000000
+env.taskset.n_noise = 0       # pinned: all reported results used no history noise (old default)
+env.taskset.num_tasks = 30
+env.agent.harness.id = "null"
+env.agent.runtime.type = "subprocess"
+env.agent.max_turns = 20
+
+[inference.vllm]
+tool_call_parser = "hermes"
+# Qwen3-4B-2507's native context is 262k tokens: vLLM reserves KV cache for that by default
+# (36 GiB) and fails on a 48 GB L40S. Our rollouts never exceed seq_len, so match it.
+max_model_len = 8192
