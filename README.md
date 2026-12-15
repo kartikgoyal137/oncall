@@ -108,4 +108,9 @@ The package contains two modules. `oncall` is the simulator and the real backend
 
 ## License
 
-Apache-2.0.
+Copyright (c) 2026 Kartik Goyal. Released under the [PolyForm Noncommercial License 1.0.0](LICENSE).
+
+- **Noncommercial use only.** Research, education, personal study and hobby use are permitted; commercial use is not. For a commercial licence, contact the author.
+- **Credit is required.** Any copy or modified version you share must keep the `LICENSE` file, including its `Required Notice:` line naming the author. If you use this environment in published work, please cite it as: Kartik Goyal, *On-Call*, https://github.com/kartikgoyal137/oncall.
+
+Versions up to 0.1.1 were released under Apache-2.0 and remain available under those terms.
